@@ -87,8 +87,8 @@ function session(i){
  return {titre,list,min:Math.round(5+cardio+n*(sets*(45+rest)+45)/60)};
 }
 
-let tab='prog',timer,cam,stream,lock;
-function stop(){clearInterval(timer);timer=0;cancelAnimationFrame(cam);cam=0;stream&&stream.getTracks().forEach(t=>t.stop());stream=null;lock&&lock.release().catch(()=>{});lock=null}
+let tab='prog',timer,cam,stream,lock,timerPaused=false,timerLeft=0,timerEnd=0,timerNext=null,timerTotal=0;
+function stop(){clearInterval(timer);timer=0;timerPaused=false;timerNext=null;cancelAnimationFrame(cam);cam=0;stream&&stream.getTracks().forEach(t=>t.stop());stream=null;lock&&lock.release().catch(()=>{});lock=null}
 const awake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch{}};
 function nav(){ $('#nav').innerHTML=S.cfg?[['prog','Programme'],['pompes','Pompes'],['suivi','Suivi']].map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')">${l}</button>`).join(''):''}
 function go(t){stop();tab=t;nav();scrollTo(0,0);({prog:home,pompes,suivi})[t]()}
@@ -100,7 +100,7 @@ const Q=[['but','Ton objectif',[['muscle','Prendre du muscle'],['poids','Perdre 
  ['jours','Séances par semaine',[[2,'2'],[3,'3'],[4,'4'],[5,'5']]],
  ['duree','Temps par séance',[[30,'30 min'],[45,'45 min'],[60,'60 min']]]];
 let draft;
-function setup(){draft={but:'muscle',niv:1,lieu:'salle',jours:3,duree:45,...S.cfg};drawSetup();$('#nav').innerHTML=''}
+function setup(){if(S.cfg&&!confirm('Modifier les réglages réinitialisera la progression du programme. Continuer ?'))return;draft={but:'muscle',niv:1,lieu:'salle',jours:3,duree:45,...S.cfg};drawSetup();$('#nav').innerHTML=''}
 function drawSetup(){app.innerHTML='<h1>Ton programme</h1><p class="mut">5 réponses et c’est prêt.</p>'+Q.map(([k,t,o])=>`<div class="card"><b>${t}</b><div class="row" style="margin-top:10px">${o.map(([v,l])=>`<button class="${draft[k]==v?'on':''}" onclick="draft.${k}=${typeof v=='number'?v:`'${v}'`};drawSetup()">${l}</button>`).join('')}</div></div>`).join('')+'<button class="main" onclick="S.cfg=draft;S.done=0;save();go(\'prog\')">Créer mon programme</button><p class="mut" style="margin-top:12px">Arrête en cas de douleur. Si tu as un souci de santé, demande l’avis d’un médecin avant.</p>'}
 
 // --- Programme ---
@@ -121,10 +121,11 @@ let P;
 function start(){P={s:session(sel),e:-1,set:1,t0:Date.now()};$('#nav').innerHTML='';awake();chrono(300,'Échauffement','Mobilité et cardio léger',()=>{P.e=0;work()})}
 function quit(){if(confirm('Arrêter la séance ?'))go('prog')}
 function chrono(sec,title,sub,next){
- clearInterval(timer);const end=Date.now()+sec*1000;
- app.innerHTML=`<h1>${title}</h1><p class="mut">${sub}</p><div class="ring"><svg width="220" height="220"><circle cx="110" cy="110" r="100"/><circle class="p" id="arc" cx="110" cy="110" r="100"/></svg><b id="tps"></b></div><button class="main" id="skip">Passer</button><button style="width:100%;margin-top:8px" onclick="quit()">Arrêter</button>`;
- const fin=()=>{clearInterval(timer);buzz([200,100,200]);next()};
- const tick=()=>{const r=Math.max(0,Math.ceil((end-Date.now())/1000));$('#tps').textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0');$('#arc').style.strokeDashoffset=628*(1-r/sec);if(!r)fin()};
+ clearInterval(timer);timerTotal=sec;timerLeft=sec;timerEnd=Date.now()+sec*1000;timerNext=next;timerPaused=false;
+ app.innerHTML='<h1>'+title+'</h1><p class="mut">'+sub+'</p><div class="ring"><svg width="220" height="220"><circle cx="110" cy="110" r="100"/><circle class="p" id="arc" cx="110" cy="110" r="100"/></svg><b id="tps"></b></div><button class="main" id="pause">Mettre en pause</button><button style="width:100%;margin-top:8px" id="skip">Passer</button><button style="width:100%;margin-top:8px" onclick="quit()">Arrêter</button>';
+ const fin=()=>{clearInterval(timer);timer=0;buzz([200,100,200]);const fn=timerNext;timerNext=null;fn&&fn()};
+ const tick=()=>{if(timerPaused)return;const r=Math.max(0,Math.ceil((timerEnd-Date.now())/1000));timerLeft=r;const t=$('#tps'),a=$('#arc');if(t)t.textContent=Math.floor(r/60)+':'+String(r%60).padStart(2,'0');if(a)a.style.strokeDashoffset=628*(1-r/timerTotal);if(!r)fin()};
+ $('#pause').onclick=()=>{timerPaused=!timerPaused;if(timerPaused){timerLeft=Math.max(0,Math.ceil((timerEnd-Date.now())/1000));clearInterval(timer);timer=0;$('#pause').textContent='Reprendre'}else{timerEnd=Date.now()+timerLeft*1000;$('#pause').textContent='Mettre en pause';tick();timer=setInterval(tick,250)}};
  $('#skip').onclick=fin;tick();timer=setInterval(tick,250);
 }
 function work(){
