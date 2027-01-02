@@ -1,0 +1,37 @@
+name: Validate Mon Coach Sport
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check inline JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline JavaScript found');
+          scripts.forEach((match, i) => fs.writeFileSync('/tmp/app-' + i + '.js', match[1]));
+          console.log('Found ' + scripts.length + ' inline script(s)');
+          NODE
+          for file in /tmp/app-*.js; do node --check "$file"; done
+      - name: Check PWA files
+        run: |
+          test -s manifest.json
+          test -s sw.js
+          node -e "const m=require('./manifest.json'); if(!m.name || !m.start_url || !m.icons?.length) process.exit(1); console.log('Manifest OK')"
