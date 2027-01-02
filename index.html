@@ -202,9 +202,14 @@ function counter(){
 }
 
 // --- Suivi ---
+function exportLog(){
+ const rows=[['Date','Séance','Durée (min)'],...S.log.map(l=>[new Date(l.d).toLocaleString('fr-FR'),l.t,l.m])];
+ const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='mon-coach-sport-historique.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function clearHistory(){if(!confirm('Effacer l’historique des séances ? Le total et le record de pompes seront conservés.'))return;S.log=[];save();suivi()}
 function suivi(){
- app.innerHTML=`<h1>Suivi</h1><div class="row"><div class="card" style="flex:1"><div class="count" style="font-size:48px">${S.done}</div><p class="mut" style="text-align:center">séances</p></div><div class="card" style="flex:1"><div class="count" style="font-size:48px">${S.best}</div><p class="mut" style="text-align:center">record pompes</p></div></div>
- <div class="card">${S.log.length?'<ul>'+S.log.map(l=>`<li><span>${l.t}</span><span>${new Date(l.d).toLocaleDateString('fr-FR')} · ${l.m} min</span></li>`).join('')+'</ul>':'<p class="mut">Ta première séance apparaîtra ici.</p>'}</div>`;
+ app.innerHTML='<h1>Suivi</h1><div class="row"><div class="card" style="flex:1"><div class="count" style="font-size:48px">'+S.done+'</div><p class="mut" style="text-align:center">séances</p></div><div class="card" style="flex:1"><div class="count" style="font-size:48px">'+S.best+'</div><p class="mut" style="text-align:center">record pompes</p></div></div><div class="card"><h2 style="margin-top:0">Historique</h2>'+(S.log.length?'<ul>'+S.log.map(l=>'<li><span>'+l.t+'</span><span>'+new Date(l.d).toLocaleDateString('fr-FR')+' · '+l.m+' min</span></li>').join('')+'</ul>':'<p class="mut">Ta première séance apparaîtra ici.</p>')+(S.log.length?'<button class="main" onclick="exportLog()">Exporter en CSV</button><button style="width:100%;margin-top:8px" onclick="clearHistory()">Effacer l’historique</button>':'')+'</div><p class="mut" style="margin:12px 3px">Tes données restent sur cet appareil. L’export CSV peut être ouvert dans Excel ou Numbers.</p>';
 }
 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lock)awake()});
