@@ -1,4 +1,4 @@
-const CACHE = "mon-coach-sport-v2";
+const CACHE = "mon-coach-sport-v3";
 const CORE = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", event => {
